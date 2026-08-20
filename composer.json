@@ -1,0 +1,56 @@
+{
+    "name": "gtstudio/magento-security-audit",
+    "description": "Magento 2 security auditing \u2014 warns when you are behind on Adobe security releases and scans for injected skimmers.",
+    "type": "composer-plugin",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "GtStudio",
+            "email": "gabrielt.gts@gmail.com",
+            "homepage": "https://github.com/gtstudio"
+        }
+    ],
+    "keywords": [
+        "magento2",
+        "magento",
+        "security",
+        "composer-plugin",
+        "patches",
+        "malware"
+    ],
+    "homepage": "https://github.com/gtstudio/magento-security-audit",
+    "require": {
+        "php": "^8.1",
+        "composer-plugin-api": "^2.0",
+        "magento/framework": "*",
+        "symfony/process": "^6.0 || ^7.0"
+    },
+    "require-dev": {
+        "composer/composer": "^2.2"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Gtstudio\\MagentoSecurityAudit\\": "src/"
+        }
+    },
+    "suggest": {
+        "gtstudio/magento-boost": "AI agent tooling for Magento 2 \u2014 picks up this package's security skill automatically",
+        "n98/magerun2-dist": "Useful alongside for CLI inspection of a suspect store"
+    },
+    "extra": {
+        "class": "Gtstudio\\MagentoSecurityAudit\\Plugin",
+        "plugin-optional": true,
+        "magento-module-name": "Gtstudio_MagentoSecurityAudit",
+        "magento-boost": {
+            "skills": [
+                "resources/boost/skills/security-audit"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
