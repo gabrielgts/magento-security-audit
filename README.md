@@ -80,6 +80,9 @@ bin/magento security:audit
 |---|---|---|
 | **Patch status** | network | Installed version vs Adobe's release list, plus matching CVEs from NVD |
 | **Media shells** | — | `.php`/`.phar`/`.phtml` under `pub/media` or `pub/static` |
+| **Webroot exposure** | — | `.git`, database dumps and backup archives, and PHP entrypoints Magento does not ship, at the top of `pub/` or the project root |
+| **Injected payloads** | — | `eval`, `base64_decode`, `shell_exec` and friends in machine-generated PHP under `generated/`, `var/` and `pub/` |
+| **Package origins** | — | `composer.lock` dist URLs pointing at hosts that are not Adobe, Packagist or a known VCS |
 | **Config injection** | database | Skimmers in `core_config_data` — `design/head/includes`, footer HTML, analytics paths |
 | **Admin users** | database | Accounts created recently, or active but never logged in |
 | **Core integrity** | `--deep` | Files under `vendor/magento` modified after install |
@@ -87,6 +90,50 @@ bin/magento security:audit
 Media shells are worth singling out: Magento ships `pub/media/.htaccess` to deny
 PHP execution, but **nginx ignores `.htaccess` entirely**, which is most production
 stacks. An uploaded shell there is directly reachable.
+
+Injected payloads is the same idea one directory over. `generated/` and
+`var/view_preprocessed/` hold code Magento wrote — interceptors, proxies, compiled
+templates — which is writable by the web user and read by nobody, so a backdoor
+there outlives every cleanup aimed at `pub/media`. None of that code has any
+business calling `eval`.
+
+### Both editions
+
+Magento Open Source and Adobe Commerce share a version numbering and a release
+feed — `magento_releases.json` keys on the shared version and lists
+`magento2-base` and `magento2-ee-base` under it — so patch drift is detected
+identically for `magento/product-community-edition` and
+`magento/product-enterprise-edition`. Adobe Commerce Cloud is covered too: its
+metapackage pulls `product-enterprise-edition` into the lock. Findings name the
+edition they apply to.
+
+The NVD lookup uses one CPE, `cpe:2.3:a:adobe:commerce`, for both. That is not an
+oversight — Adobe files every APSB against "Adobe Commerce and Magento Open
+Source" and NVD records it under that single name. For 2.4.7 it returns 151
+results, while `adobe:magento_open_source` and the legacy `magento:magento`
+return zero.
+
+### Known exceptions
+
+Every check below was run against a stock 2.4.8 tree, then against the same tree
+with `var/view_preprocessed` compiled and `pub/static` symlinked the way
+developer mode leaves it. The false positives that turned up are handled, and
+each has a regression test:
+
+| Exception | Treatment |
+|---|---|
+| Magento ships `.php-cs-fixer.dist.php` at the project root; `rector.php`, `ecs.php`, `psalm.php` are the same convention | Allowlisted at the project root only — inside `pub/` they are still reported |
+| `vendor/magento` declares `function exec()`, `assert()` and `passthru()`, and every generated proxy and interceptor repeats the signature | The payload pattern steps over declarations and over `->`/`::` calls; only global-function calls count |
+| Two Magento admin templates (sales-rule promo, config system js) call JavaScript `eval()`, and compile into `var/view_preprocessed` | `var/view_preprocessed` is pruned from the payload scan |
+| Developer mode fills `pub/static` with symlinks into `vendor/`, which is full of `.phtml` | Neither the media nor the payload scan follows a symlink |
+| Private Satis and Repman mirrors are normal in Magento shops | Unrecognised package hosts are a warning asking for confirmation, never a critical |
+
+Webroot findings are graded by reachability rather than by badness. Magento's
+recommended docroot is `pub/`, so a hit there is fetchable and reported critical;
+the identical file at the project root is a warning that says which server layout
+would make it critical. There is no way to read the real docroot off the
+filesystem, and guessing wrong either cries wolf on every correctly configured
+store or stays quiet on a leaking one.
 
 Database checks report `skipped` rather than failing when there is no connection.
 

@@ -38,11 +38,24 @@ Useful flags:
 
 ## Reading the output
 
-- `critical` — act now. Executable files under `pub/media`, script injection in
-  `core_config_data`, or a store behind on Adobe security releases.
-- `warning` — needs a human decision. New admin accounts, modified core files.
+- `critical` — act now. Executable files under `pub/media`, an unrecognised PHP
+  entrypoint or a database dump in `pub/`, `eval`/`base64_decode` in generated
+  code, script injection in `core_config_data`, or a store behind on Adobe
+  security releases.
+- `warning` — needs a human decision. New admin accounts, modified core files,
+  packages sourced from an unrecognised host, or a webroot leak found at the
+  project root rather than in `pub/` — that one is critical if and only if the
+  docroot is the project root, so check the server config before ranking it.
 - `info` — context, including *"Patch status unknown"*, which means the release
   list could not be fetched. **That is not the same as "up to date."** Say so.
+
+## Both editions
+
+Findings name the edition — *Magento Open Source* or *Adobe Commerce*. Both share
+a version numbering and a release feed, so patch drift is detected the same way
+for either, and for Adobe Commerce Cloud. The CVE lookup uses a single NVD CPE
+(`adobe:commerce`) that covers both; a zero-result edition-specific CPE is not a
+reason to doubt the finding.
 
 ## What it does not do
 
@@ -64,3 +77,9 @@ core is patched.
   for forensics, then treat the store as compromised and look for the entry point.
 - **Injected `core_config_data`** — clear the value, flush config cache, then find
   out how it was written. Removing the payload does not remove the access.
+- **Payload in `generated/`** — do not just delete it. `generated/` is rebuilt by
+  `setup:di:compile`, so the file comes back only if the attacker still has write
+  access; that makes it a test, not a fix.
+- **Package from an unrecognised host** — do not assume compromise. A private
+  Satis or Repman mirror is normal; ask whether the host belongs to the team
+  before touching anything.

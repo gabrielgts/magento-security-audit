@@ -7,8 +7,11 @@ namespace Gtstudio\MagentoSecurityAudit\Console;
 use Gtstudio\MagentoSecurityAudit\Check\AdminUsers;
 use Gtstudio\MagentoSecurityAudit\Check\ConfigInjection;
 use Gtstudio\MagentoSecurityAudit\Check\CoreIntegrity;
+use Gtstudio\MagentoSecurityAudit\Check\InjectedPayloads;
 use Gtstudio\MagentoSecurityAudit\Check\MediaShells;
+use Gtstudio\MagentoSecurityAudit\Check\PackageOrigins;
 use Gtstudio\MagentoSecurityAudit\Check\PatchStatus;
+use Gtstudio\MagentoSecurityAudit\Check\WebrootExposure;
 use Gtstudio\MagentoSecurityAudit\Ecomscan\Detector;
 use Gtstudio\MagentoSecurityAudit\Ecomscan\Scanner;
 use Magento\Framework\App\Filesystem\DirectoryList;
@@ -58,7 +61,10 @@ class AuditCommand extends Command
         $findings = array_merge(
             $findings,
             (new PatchStatus($root, $varDir, !$input->getOption('no-cve')))->run(),
-            (new MediaShells($root))->run()
+            (new MediaShells($root))->run(),
+            (new WebrootExposure($root))->run(),
+            (new InjectedPayloads($root))->run(),
+            (new PackageOrigins($root))->run()
         );
 
         // DB checks degrade to "skipped" rather than failing the command.

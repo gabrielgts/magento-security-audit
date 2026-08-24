@@ -58,10 +58,23 @@ ok(PatchAudit::newestBranch($known) === '2.4.9', 'PatchAudit::newestBranch($know
 // --- installedVersion() ---------------------------------------------------
 ok(PatchAudit::installedVersion($lock('2.4.7-p3')) === ['magento/product-community-edition', '2.4.7-p3'], 'PatchAudit::installedVersion($lock(\'2.4.7-p3\')) === [\'magento/product-community-edition\', \'2.4.7-p3\']');
 ok(PatchAudit::installedVersion(['packages' => []]) === null, 'PatchAudit::installedVersion([\'packages\' => []]) === null');
-// Enterprise is found too, and a leading "v" is stripped.
-assert(PatchAudit::installedVersion([
+// Enterprise is found too, and a leading "v" is stripped. (Was an assert(), which
+// is a no-op under zend.assertions=-1 — so Adobe Commerce went effectively untested.)
+ok(PatchAudit::installedVersion([
     'packages-dev' => [['name' => 'magento/product-enterprise-edition', 'version' => 'v2.4.8']],
-]) === ['magento/product-enterprise-edition', '2.4.8']);
+]) === ['magento/product-enterprise-edition', '2.4.8'], 'Adobe Commerce (enterprise) edition is detected');
+
+// --- Adobe Commerce shares CE's numbering and feed keys ---------------------
+// magento_releases.json keys on the shared version and lists magento2-base and
+// magento2-ee-base under the same key, so one feed serves both editions.
+$eeLock = static fn(string $version): array => [
+    'packages' => [['name' => 'magento/product-enterprise-edition', 'version' => $version]],
+];
+$eeBehind = PatchAudit::check($eeLock('2.4.7-p3'), $releases);
+ok(count($eeBehind) === 2, 'enterprise drift is detected exactly like community');
+ok(str_contains($eeBehind[0], 'magento/product-enterprise-edition'), 'enterprise warning names the enterprise package');
+ok(str_contains($eeBehind[0], '2.4.7-p10'), 'enterprise warning names the current patch release');
+ok(PatchAudit::check($eeLock('2.4.9'), $releases) === [], 'current enterprise store is silent');
 
 // --- check() --------------------------------------------------------------
 // Behind on its branch AND on an older branch: two lines.

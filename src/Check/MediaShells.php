@@ -48,23 +48,32 @@ final class MediaShells
             return [];
         }
 
+        $truncated = count($hits) > self::MAX_REPORTED;
         $shown     = array_slice($hits, 0, self::MAX_REPORTED);
-        $truncated = count($hits) > self::MAX_REPORTED ? ' (and more)' : '';
 
         return [[
             'severity' => 'critical',
-            'title'    => sprintf('%d executable file(s) under pub/media or pub/static', count($shown)),
-            'detail'   => implode("\n", $shown) . $truncated,
+            'title'    => sprintf(
+                '%d%s executable file(s) under pub/media or pub/static',
+                count($shown),
+                $truncated ? '+' : ''
+            ),
+            'detail'   => implode("\n", $shown) . ($truncated ? "\n… and more" : ''),
         ]];
     }
 
     /** @return \Generator<string> */
     private function walk(string $dir): \Generator
     {
-        $iterator = new \RecursiveIteratorIterator(
+        // Never follow a symlink. In developer mode Magento fills pub/static with
+        // links back into vendor/ and app/design, and those trees are full of
+        // .phtml — following them reports a stock store as compromised.
+        $filtered = new \RecursiveCallbackFilterIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::LEAVES_ONLY
+            static fn(\SplFileInfo $file): bool => !$file->isLink()
         );
+
+        $iterator = new \RecursiveIteratorIterator($filtered, \RecursiveIteratorIterator::LEAVES_ONLY);
 
         foreach ($iterator as $file) {
             /** @var \SplFileInfo $file */

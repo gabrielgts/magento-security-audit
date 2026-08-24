@@ -18,6 +18,13 @@ use Gtstudio\MagentoSecurityAudit\ReleaseFeed;
  */
 final class PatchStatus
 {
+    /**
+     * One CPE covers both editions. Adobe files every APSB against
+     * "Adobe Commerce and Magento Open Source", and NVD records it under
+     * adobe:commerce alone — cpe:2.3:a:adobe:magento_open_source and the legacy
+     * cpe:2.3:a:magento:magento both return zero results for 2.4.7, while this
+     * one returns 151. Do not "fix" this by branching on edition.
+     */
     private const NVD = 'https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName=cpe:2.3:a:adobe:commerce:%s:*:*:*:*:*:*:*';
 
     private const NVD_TIMEOUT = 5;
@@ -67,7 +74,11 @@ final class PatchStatus
         if ($warnings === []) {
             return [[
                 'severity' => 'info',
-                'title'    => sprintf('Magento %s is current', $installed[1] ?? 'unknown'),
+                'title'    => sprintf(
+                    '%s %s is current',
+                    self::edition($installed[0] ?? ''),
+                    $installed[1] ?? 'unknown'
+                ),
                 'detail'   => 'No newer security release for this branch.',
             ]];
         }
@@ -79,12 +90,13 @@ final class PatchStatus
         ]];
 
         if ($this->withCves && $installed !== null) {
-            $cves = $this->cves(PatchAudit::branch($installed[1]));
-            if ($cves !== []) {
+            $branch          = PatchAudit::branch($installed[1]);
+            [$total, $rows]  = $this->cves($branch);
+            if ($rows !== []) {
                 $findings[] = [
                     'severity' => 'warning',
-                    'title'    => sprintf('%d known CVE(s) matching this version in NVD', count($cves)),
-                    'detail'   => implode("\n", $cves),
+                    'title'    => sprintf('%d CVE(s) recorded against %s %s in NVD', $total, self::edition($installed[0]), $branch),
+                    'detail'   => implode("\n", $rows),
                 ];
             }
         }
@@ -96,7 +108,7 @@ final class PatchStatus
      * NVD allows 5 requests / 30s anonymously, which is why this is CLI-only and
      * never runs from the composer hook.
      *
-     * @return string[]
+     * @return array{0:int,1:string[]} [total reported by NVD, rendered rows]
      */
     private function cves(string $branch): array
     {
@@ -106,15 +118,17 @@ final class PatchStatus
 
         $body = @file_get_contents(sprintf(self::NVD, $branch), false, $context);
         if ($body === false) {
-            return [];
+            return [0, []];
         }
 
         $data = json_decode($body, true);
         if (!is_array($data) || empty($data['vulnerabilities'])) {
-            return [];
+            return [0, []];
         }
 
-        $rows = [];
+        // NVD's own count, not the truncated row count — a branch can carry 150+.
+        $total = (int) ($data['totalResults'] ?? count($data['vulnerabilities']));
+        $rows  = [];
         foreach ($data['vulnerabilities'] as $entry) {
             $cve      = $entry['cve'] ?? [];
             $severity = $cve['metrics']['cvssMetricV31'][0]['cvssData']['baseSeverity'] ?? '?';
@@ -125,11 +139,21 @@ final class PatchStatus
                 mb_substr((string) ($cve['descriptions'][0]['value'] ?? ''), 0, 90)
             );
             if (count($rows) >= self::MAX_CVES) {
-                $rows[] = sprintf('… truncated at %d; see NVD for the full list.', self::MAX_CVES);
+                $rows[] = sprintf('… showing %d of %d; see NVD for the full list.', self::MAX_CVES, $total);
                 break;
             }
         }
-        return $rows;
+        return [$total, $rows];
+    }
+
+    /**
+     * Both editions share a version numbering and a release feed — magento_releases.json
+     * keys on the shared version and lists magento2-base and magento2-ee-base under it —
+     * so the only edition-specific thing here is what the finding calls the store.
+     */
+    private static function edition(string $package): string
+    {
+        return str_contains($package, 'enterprise') ? 'Adobe Commerce' : 'Magento Open Source';
     }
 
     private function readLock(): array
