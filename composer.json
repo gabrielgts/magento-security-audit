@@ -1,6 +1,6 @@
 {
     "name": "gtstudio/magento-security-audit",
-    "description": "Magento 2 security auditing \u2014 warns when you are behind on Adobe security releases and scans for injected skimmers.",
+    "description": "Magento 2 security auditing warns when you are behind on Adobe security releases and scans for injected skimmers.",
     "type": "composer-plugin",
     "license": "MIT",
     "authors": [

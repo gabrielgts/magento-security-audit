@@ -3,8 +3,11 @@
 Security auditing for Magento 2. Warns when you are behind on Adobe security
 releases, and checks the store for the things a compromise actually leaves behind.
 
-Works standalone. Pairs with [magento-boost](https://github.com/gtstudio/magento-boost),
-which picks up this package's AI skill automatically when both are installed.
+Works standalone. It also ships a `security-audit` agent skill: install the
+[gtstudio/magento-boost](https://github.com/gtstudio/magento-boost) module alongside
+it and the skill is registered automatically, so an AI agent knows to run
+`security:audit`, which severities to act on, and that *"patch status unknown"* is
+not the same answer as *"up to date"*.
 
 ---
 
