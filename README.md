@@ -113,32 +113,6 @@ Source" and NVD records it under that single name. For 2.4.7 it returns 151
 results, while `adobe:magento_open_source` and the legacy `magento:magento`
 return zero.
 
-### Known exceptions
-
-Every check below was run against a stock 2.4.8 tree, then against the same tree
-with `var/view_preprocessed` compiled and `pub/static` symlinked the way
-developer mode leaves it. The false positives that turned up are handled, and
-each has a regression test:
-
-| Exception | Treatment |
-|---|---|
-| Magento ships `.php-cs-fixer.dist.php` at the project root; `rector.php`, `ecs.php`, `psalm.php` are the same convention | Allowlisted at the project root only — inside `pub/` they are still reported |
-| `vendor/magento` declares `function exec()`, `assert()` and `passthru()`, and every generated proxy and interceptor repeats the signature | The payload pattern steps over declarations and over `->`/`::` calls; only global-function calls count |
-| Two Magento admin templates (sales-rule promo, config system js) call JavaScript `eval()`, and compile into `var/view_preprocessed` | `var/view_preprocessed` is pruned from the payload scan |
-| Developer mode fills `pub/static` with symlinks into `vendor/`, which is full of `.phtml` | Neither the media nor the payload scan follows a symlink |
-| Private Satis and Repman mirrors are normal in Magento shops | Unrecognised package hosts are a warning asking for confirmation, never a critical |
-
-Webroot findings are graded by reachability rather than by badness. Magento's
-recommended docroot is `pub/`, so a hit there is fetchable and reported critical;
-the identical file at the project root is a warning that says which server layout
-would make it critical. There is no way to read the real docroot off the
-filesystem, and guessing wrong either cries wolf on every correctly configured
-store or stays quiet on a leaking one.
-
-Database checks report `skipped` rather than failing when there is no connection.
-
----
-
 ## Signature scanning (optional)
 
 Deterministic checks catch what is deterministic. Actual malware signatures are a
